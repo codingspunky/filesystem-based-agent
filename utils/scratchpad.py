@@ -1,77 +1,50 @@
 def init_scratchpad():
-    """
-    Initialize empty scratchpad
-    """
     return {
         "goal": "",
         "key_facts": [],
         "previous_actions": [],
-        "next_intent": ""
+        "next_intent": "",
+        "status": "in_progress"
     }
 
 
-def clean_list(items):
-    """
-    Remove duplicates while preserving order
-    """
-    seen = set()
-    cleaned = []
-
-    for item in items:
-        if item and item not in seen:
-            seen.add(item)
-            cleaned.append(item)
-
-    return cleaned
+def normalize_fact(fact):
+    if isinstance(fact, dict):
+        return fact
+    return {"fact": str(fact), "importance": 0.5}
 
 
-def clean_actions(actions):
-    """
-    Remove useless or noisy actions
-    """
-    filtered = []
+def merge_facts(old_facts, new_facts, max_items=5):
+    unique = {}
 
-    for action in actions:
-        if not action:
+    for f in old_facts + new_facts:
+        f = normalize_fact(f)
+        key = f["fact"].lower()
+        if key not in unique or f["importance"] > unique[key]["importance"]:
+            unique[key] = f
+
+    return sorted(unique.values(), key=lambda x: x["importance"], reverse=True)[:max_items]
+
+
+def clean_actions(actions, max_items=5):
+    seen, result = set(), []
+
+    for a in actions:
+        if not a:
             continue
+        a = str(a).strip().lower().replace(" ", "_")
+        if a not in seen:
+            seen.add(a)
+            result.append(a)
 
-        lower = action.lower()
-
-        # ❌ remove useless patterns
-        if "understood" in lower:
-            continue
-        if "user query" in lower:
-            continue
-
-        filtered.append(action)
-
-    return clean_list(filtered)
+    return result[-max_items:]
 
 
 def compress_scratchpad(old_sp, new_sp):
-    """
-    Merge + compress scratchpad (ANTI-DEGRADATION LOGIC)
-    """
-
-    # ✅ Goal (prefer new, fallback to old)
-    goal = new_sp.get("goal") or old_sp.get("goal")
-
-    # ✅ Key facts (limit to last 5 unique)
-    key_facts = clean_list(
-        old_sp.get("key_facts", []) + new_sp.get("key_facts", [])
-    )[-5:]
-
-    # ✅ Actions (clean + limit)
-    previous_actions = clean_actions(
-        old_sp.get("previous_actions", []) + new_sp.get("previous_actions", [])
-    )[-5:]
-
-    # ✅ Next intent (always take latest)
-    next_intent = new_sp.get("next_intent", "")
-
     return {
-        "goal": goal,
-        "key_facts": key_facts,
-        "previous_actions": previous_actions,
-        "next_intent": next_intent
+        "goal": new_sp.get("goal") or old_sp.get("goal"),
+        "key_facts": merge_facts(old_sp.get("key_facts", []), new_sp.get("key_facts", [])),
+        "previous_actions": clean_actions(old_sp.get("previous_actions", []) + new_sp.get("previous_actions", [])),
+        "next_intent": new_sp.get("next_intent", "generate_steps"),
+        "status": new_sp.get("status", "in_progress")
     }

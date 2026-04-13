@@ -18,13 +18,23 @@ def run_turn(n, scratchpad):
     print("\n🧠 Updated Scratchpad:")
     print(updated_sp)
 
+    # ✅ Stop if complete
+    if updated_sp.get("status") == "complete":
+        print("\n🎉 Task Completed Successfully!")
+        return
+
+    # ✅ Safety guard
+    if n >= 25:
+        print("\n⚠️ Max turns reached. Stopping to prevent degradation.")
+        return
+
     run_turn(n + 1, updated_sp)
 
+
 def main():
-    print("🚀 Stateless Multi-Turn Agent (Groq) Ready\n")
+    print("🚀 Stateless Multi-Turn Agent (Non-Degrading) Ready\n")
 
     scratchpad = init_scratchpad()
-
     run_turn(1, scratchpad)
 
 
